@@ -33,7 +33,7 @@ const b64u = (b) => Buffer.from(b).toString('base64url');
 const sign = (data) => createHmac('sha256', secret()).update(data).digest('base64url');
 
 export function makeToken(user) {
-  const payload = b64u(JSON.stringify({ uid: user.id, nome: user.nome, exp: Date.now() + MAX_AGE * 1000 }));
+  const payload = b64u(JSON.stringify({ uid: user.id, nome: user.nome, tr: !!user.trocar_senha, exp: Date.now() + MAX_AGE * 1000 }));
   return `${payload}.${sign(payload)}`;
 }
 

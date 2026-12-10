@@ -15,7 +15,7 @@ if (senha.length < 8) {
 const d = await db();
 await d.query(
   `INSERT INTO usuarios (email, nome, senha_hash) VALUES ($1,$2,$3)
-   ON CONFLICT (email) DO UPDATE SET nome = excluded.nome, senha_hash = excluded.senha_hash`,
+   ON CONFLICT (email) DO UPDATE SET nome = excluded.nome, senha_hash = excluded.senha_hash, trocar_senha = true`,
   [email.trim().toLowerCase(), nome.trim(), await hashPassword(senha)],
 );
 console.log(`Usuário ${email} pronto (${d.kind}).`);

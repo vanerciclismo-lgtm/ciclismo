@@ -28,6 +28,7 @@ async function api(method, path, body) {
   if (r.status === 401 && path !== '/api/login') { ME = null; showLogin(); throw new Error('Sessão expirada. Entre novamente.'); }
   if (r.status === 204) return null;
   const j = await r.json().catch(() => ({}));
+  if (r.status === 403 && j.trocarSenha) { showSenha(true); throw new Error(j.erro); }
   if (!r.ok) throw new Error(j.erro || (r.status === 413 ? 'Arquivo grande demais.' : 'Falha na comunicação com o servidor.'));
   return j;
 }
@@ -52,7 +53,40 @@ function showLogin() {
 function login(form) {
   run(form.querySelector('button'), async () => {
     const r = await api('POST', '/api/login', { email: $('#l_e').value, senha: $('#l_s').value });
-    ME = r.nome; await load();
+    ME = r.nome;
+    if (r.trocarSenha) showSenha(true); else await load();
+  });
+}
+
+/* ---------- TROCAR SENHA ---------- */
+// obrigatoria = primeiro acesso: não deixa voltar ao painel sem trocar
+function showSenha(obrigatoria) {
+  CH.forEach((c) => c.destroy()); CH = [];
+  $('#hd').hidden = false;
+  document.body.dataset.sc = 'pj';
+  $('#hn').textContent = 'FB Cycling';
+  $('#hs').textContent = 'Conta';
+  $('#hu').textContent = ME ? 'Olá, ' + ME : '';
+  ['#sc', '#sb', '#ex', '#ft'].forEach((s) => ($(s).innerHTML = ''));
+  $('#m').innerHTML = `<form class="card login" onsubmit="event.preventDefault();trocarSenha(this)">
+   <h1>${obrigatoria ? 'Crie sua senha' : 'Trocar senha'}</h1>
+   <p class="mu">${obrigatoria ? 'Primeiro acesso: troque a senha que você recebeu por uma só sua.' : 'Use pelo menos 8 caracteres.'}</p>
+   <div class="g">
+   <div><label for="p_a">${obrigatoria ? 'Senha recebida' : 'Senha atual'}</label><input id="p_a" type="password" autocomplete="current-password" required></div>
+   <div><label for="p_n">Nova senha (mín. 8 caracteres)</label><input id="p_n" type="password" autocomplete="new-password" minlength="8" required></div>
+   <div><label for="p_c">Repita a nova senha</label><input id="p_c" type="password" autocomplete="new-password" minlength="8" required></div>
+   <button class="btn" type="submit">Salvar nova senha</button>
+   ${obrigatoria ? '' : '<button class="btn s" type="button" onclick="load()">Cancelar</button>'}</div></form>`;
+  setTimeout(() => $('#p_a')?.focus(), 50);
+}
+function trocarSenha(form) {
+  const atual = $('#p_a').value, nova = $('#p_n').value;
+  if (nova.length < 8) return toast('A nova senha precisa ter pelo menos 8 caracteres.');
+  if (nova !== $('#p_c').value) return toast('As duas senhas novas não são iguais.');
+  run(form.querySelector('button[type=submit]'), async () => {
+    await api('POST', '/api/senha', { atual, nova });
+    toast('Senha alterada.');
+    await load();
   });
 }
 function logout() { run(null, async () => { await api('POST', '/api/logout'); ME = null; S = { pf: [], pj: [], sp: [], rc: [], tr: [] }; showLogin(); }); }
@@ -294,8 +328,9 @@ function after() {
     const r = await fetch('/api/me', { credentials: 'same-origin' });
     if (r.status === 401) return showLogin();
     if (!r.ok) throw new Error();
-    ME = (await r.json()).nome;
-    await load();
+    const me = await r.json();
+    ME = me.nome;
+    if (me.trocarSenha) showSenha(true); else await load();
   } catch (e) {
     $('#m').innerHTML = `<div class="card loading"><b>Não foi possível conectar ao servidor.</b><div class="mu" style="margin:6px 0 12px">${esc(e.message || '')}</div><button class="btn" onclick="location.reload()">Tentar novamente</button></div>`;
   }

@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS usuarios (
   criado_em     timestamptz NOT NULL DEFAULT now()
 );
 
+-- Senha inicial precisa ser trocada no primeiro acesso
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS trocar_senha boolean NOT NULL DEFAULT true;
+
 -- Lançamentos financeiros: escopo 'pf' (Felipe, pessoa física) ou 'pj' (FB Cycling)
 CREATE TABLE IF NOT EXISTS lancamentos (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),

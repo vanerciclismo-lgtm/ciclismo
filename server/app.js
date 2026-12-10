@@ -1,7 +1,7 @@
 // API da FB Cycling. Roda na Vercel (api/index.js) e localmente (dev.js).
 import express from 'express';
 import { db } from './db.js';
-import { verifyPassword, makeToken, readToken, getCookie, setSessionCookie } from './auth.js';
+import { hashPassword, verifyPassword, makeToken, readToken, getCookie, setSessionCookie } from './auth.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -85,13 +85,13 @@ app.get('/api/health', async (_req, res) => {
 app.post('/api/login', async (req, res) => {
   const email = str(req.body?.email).toLowerCase();
   const senha = String(req.body?.senha ?? '');
-  const u = email && await one('SELECT id, nome, senha_hash FROM usuarios WHERE email = $1', [email]);
+  const u = email && await one('SELECT id, nome, senha_hash, trocar_senha FROM usuarios WHERE email = $1', [email]);
   if (!u || !(await verifyPassword(senha, u.senha_hash))) {
     await new Promise((r) => setTimeout(r, 400));
     throw new HttpError(401, 'E-mail ou senha incorretos.');
   }
   setSessionCookie(req, res, makeToken(u));
-  res.json({ nome: u.nome });
+  res.json({ nome: u.nome, trocarSenha: !!u.trocar_senha });
 });
 
 app.post('/api/logout', (req, res) => {
@@ -105,10 +105,31 @@ app.use('/api', (req, res, next) => {
   const s = readToken(getCookie(req));
   if (!s) throw new HttpError(401, 'Faça login.');
   req.user = s;
+  // Enquanto a senha inicial não for trocada, só libera consultar a sessão e trocar a senha
+  if (s.tr && !['/me', '/senha'].includes(req.path)) {
+    return res.status(403).json({ erro: 'Troque sua senha para continuar.', trocarSenha: true });
+  }
   next();
 });
 
-app.get('/api/me', (req, res) => res.json({ nome: req.user.nome }));
+app.get('/api/me', (req, res) => res.json({ nome: req.user.nome, trocarSenha: !!req.user.tr }));
+
+app.post('/api/senha', async (req, res) => {
+  const atual = String(req.body?.atual ?? '');
+  const nova = String(req.body?.nova ?? '');
+  if (nova.length < 8) bad('A nova senha precisa ter pelo menos 8 caracteres.');
+  if (nova.length > 200) bad('Senha longa demais.');
+  if (nova === atual) bad('A nova senha precisa ser diferente da atual.');
+  const u = await one('SELECT id, nome, senha_hash FROM usuarios WHERE id = $1', [req.user.uid]);
+  if (!u) throw new HttpError(401, 'Faça login.');
+  if (!(await verifyPassword(atual, u.senha_hash))) {
+    await new Promise((r) => setTimeout(r, 400));
+    bad('Senha atual incorreta.');
+  }
+  await (await db()).query('UPDATE usuarios SET senha_hash = $1, trocar_senha = false WHERE id = $2', [await hashPassword(nova), u.id]);
+  setSessionCookie(req, res, makeToken({ ...u, trocar_senha: false }));
+  res.json({ ok: true });
+});
 
 app.get('/api/dados', async (_req, res) => {
   const d = await db();
