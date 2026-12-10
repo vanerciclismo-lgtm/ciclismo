@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Painel do atleta Felipe Baldonete / FB Cycling",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node --env-file-if-exists=.env dev.js",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.js",
@@ -12,7 +14,8 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0",
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "nodemailer": "^10.6.6"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.0"

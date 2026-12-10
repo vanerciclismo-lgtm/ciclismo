@@ -66,3 +66,14 @@ CREATE TABLE IF NOT EXISTS treinos (
   criado_em     timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS treinos_data ON treinos (data);
+
+-- Links de "esqueci minha senha" (guarda só o hash do token; vale 1 hora, uso único)
+CREATE TABLE IF NOT EXISTS redefinicoes_senha (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  usuario_id  integer NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  token_hash  text NOT NULL UNIQUE,
+  expira_em   timestamptz NOT NULL,
+  usado_em    timestamptz,
+  criado_em   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS redefinicoes_usuario ON redefinicoes_senha (usuario_id, criado_em);

@@ -2,6 +2,8 @@
 import express from 'express';
 import { db } from './db.js';
 import { hashPassword, verifyPassword, makeToken, readToken, getCookie, setSessionCookie } from './auth.js';
+import { enviarEmail } from './email.js';
+import { randomBytes, createHash } from 'node:crypto';
 
 const app = express();
 app.disable('x-powered-by');
@@ -97,6 +99,63 @@ app.post('/api/login', async (req, res) => {
 app.post('/api/logout', (req, res) => {
   setSessionCookie(req, res, '');
   res.json({ ok: true });
+});
+
+// ---------- esqueci minha senha ----------
+const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+const appUrl = (req) => (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+const MSG_ESQUECI = 'Se este e-mail estiver cadastrado, enviamos um link para criar uma nova senha. Confira também o spam.';
+
+app.post('/api/esqueci', async (req, res) => {
+  if (req.get('x-requested-with') !== 'fetch') throw new HttpError(403, 'Requisição recusada.');
+  const email = str(req.body?.email).toLowerCase();
+  const u = email && await one('SELECT id, nome, email FROM usuarios WHERE email = $1', [email]);
+  if (u) {
+    // no máximo 3 pedidos por hora para o mesmo usuário
+    const { n } = await one(`SELECT count(*)::int AS n FROM redefinicoes_senha WHERE usuario_id = $1 AND criado_em > now() - interval '1 hour'`, [u.id]);
+    if (n < 3) {
+      const token = randomBytes(32).toString('base64url');
+      await (await db()).query(
+        `INSERT INTO redefinicoes_senha (usuario_id, token_hash, expira_em) VALUES ($1, $2, now() + interval '1 hour')`,
+        [u.id, sha256(token)],
+      );
+      const link = `${appUrl(req)}/#redefinir=${token}`;
+      try {
+        await enviarEmail({
+          para: u.email,
+          assunto: 'FB Cycling — criar nova senha',
+          texto: `Olá, ${u.nome}!\n\nRecebemos um pedido para criar uma nova senha no painel FB Cycling.\nAbra o link abaixo (vale por 1 hora e só pode ser usado uma vez):\n\n${link}\n\nSe não foi você, ignore este e-mail: sua senha atual continua valendo.`,
+          html: `<p>Olá, ${u.nome.replace(/[<>&]/g, '')}!</p><p>Recebemos um pedido para criar uma nova senha no painel <b>FB Cycling</b>.</p><p><a href="${link}" style="display:inline-block;padding:10px 16px;background:#0a6cff;color:#fff;border-radius:8px;text-decoration:none;font-weight:600">Criar nova senha</a></p><p style="color:#666;font-size:13px">O link vale por 1 hora e só pode ser usado uma vez. Se não foi você, ignore este e-mail: sua senha atual continua valendo.</p>`,
+        });
+      } catch (e) {
+        console.error('Falha ao enviar e-mail de redefinição:', e.message);
+        throw new HttpError(502, 'Não foi possível enviar o e-mail agora. Tente de novo em alguns minutos.');
+      }
+    }
+  } else {
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  res.json({ ok: true, mensagem: MSG_ESQUECI });
+});
+
+app.post('/api/redefinir', async (req, res) => {
+  if (req.get('x-requested-with') !== 'fetch') throw new HttpError(403, 'Requisição recusada.');
+  const token = String(req.body?.token ?? '');
+  const nova = String(req.body?.nova ?? '');
+  if (nova.length < 8) bad('A nova senha precisa ter pelo menos 8 caracteres.');
+  if (nova.length > 200) bad('Senha longa demais.');
+  const r = token && await one(
+    `SELECT r.id, u.id AS uid, u.nome FROM redefinicoes_senha r JOIN usuarios u ON u.id = r.usuario_id
+     WHERE r.token_hash = $1 AND r.usado_em IS NULL AND r.expira_em > now()`,
+    [sha256(token)],
+  );
+  if (!r) bad('Link inválido ou expirado. Peça um novo em "Esqueci minha senha".');
+  await (await db()).transaction([
+    ['UPDATE usuarios SET senha_hash = $1, trocar_senha = false WHERE id = $2', [await hashPassword(nova), r.uid]],
+    ['UPDATE redefinicoes_senha SET usado_em = now() WHERE usuario_id = $1 AND usado_em IS NULL', [r.uid]],
+  ]);
+  setSessionCookie(req, res, makeToken({ id: r.uid, nome: r.nome, trocar_senha: false }));
+  res.json({ nome: r.nome });
 });
 
 // ---------- autenticação + proteção CSRF ----------

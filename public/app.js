@@ -47,8 +47,54 @@ function showLogin() {
    <div class="lg"></div><h1>FB Cycling</h1><p class="mu">Painel do atleta Felipe Baldonete</p>
    <div class="g"><div><label for="l_e">E-mail</label><input id="l_e" type="email" autocomplete="username" required></div>
    <div><label for="l_s">Senha</label><input id="l_s" type="password" autocomplete="current-password" required></div>
-   <button class="btn" type="submit">Entrar</button></div></form>`;
+   <button class="btn" type="submit">Entrar</button>
+   <button class="btn s" type="button" onclick="showEsqueci()">Esqueci minha senha</button></div></form>`;
   setTimeout(() => $('#l_e')?.focus(), 50);
+}
+
+/* ---------- ESQUECI MINHA SENHA ---------- */
+function telaPublica(html) {
+  $('#hd').hidden = true;
+  ['#sc', '#sb', '#ex', '#ft'].forEach((s) => ($(s).innerHTML = ''));
+  document.body.dataset.sc = 'pf';
+  $('#m').innerHTML = html;
+}
+function showEsqueci() {
+  const email = $('#l_e')?.value || '';
+  telaPublica(`<form class="card login" onsubmit="event.preventDefault();esqueci(this)">
+   <div class="lg"></div><h1>Esqueci minha senha</h1><p class="mu">Digite seu e-mail. Vamos enviar um link para você criar uma nova senha.</p>
+   <div class="g"><div><label for="e_e">E-mail</label><input id="e_e" type="email" autocomplete="username" required value="${esc(email)}"></div>
+   <button class="btn" type="submit">Enviar link</button>
+   <button class="btn s" type="button" onclick="showLogin()">Voltar ao login</button></div></form>`);
+  setTimeout(() => $('#e_e')?.focus(), 50);
+}
+function esqueci(form) {
+  run(form.querySelector('button[type=submit]'), async () => {
+    const r = await api('POST', '/api/esqueci', { email: $('#e_e').value });
+    telaPublica(`<div class="card login"><div class="lg"></div><h1>Confira seu e-mail</h1><p class="mu">${esc(r.mensagem)}</p>
+     <div class="g"><button class="btn s" onclick="showLogin()">Voltar ao login</button></div></div>`);
+  });
+}
+function showRedefinir(token) {
+  telaPublica(`<form class="card login" onsubmit="event.preventDefault();redefinir(this)">
+   <div class="lg"></div><h1>Criar nova senha</h1><p class="mu">Use pelo menos 8 caracteres.</p>
+   <div class="g"><div><label for="r_n1">Nova senha</label><input id="r_n1" type="password" autocomplete="new-password" minlength="8" required></div>
+   <div><label for="r_n2">Repita a nova senha</label><input id="r_n2" type="password" autocomplete="new-password" minlength="8" required></div>
+   <button class="btn" type="submit">Salvar e entrar</button>
+   <button class="btn s" type="button" onclick="history.replaceState(null,'',location.pathname);showLogin()">Cancelar</button></div></form>`);
+  $('#m form').dataset.token = token;
+  setTimeout(() => $('#r_n1')?.focus(), 50);
+}
+function redefinir(form) {
+  const nova = $('#r_n1').value;
+  if (nova.length < 8) return toast('A nova senha precisa ter pelo menos 8 caracteres.');
+  if (nova !== $('#r_n2').value) return toast('As duas senhas não são iguais.');
+  run(form.querySelector('button[type=submit]'), async () => {
+    const r = await api('POST', '/api/redefinir', { token: form.dataset.token, nova });
+    history.replaceState(null, '', location.pathname);
+    ME = r.nome; toast('Senha criada. Bem-vindo!');
+    await load();
+  });
 }
 function login(form) {
   run(form.querySelector('button'), async () => {
@@ -323,7 +369,10 @@ function after() {
 }
 
 /* ---------- INÍCIO ---------- */
+window.addEventListener('hashchange', () => { const m = /^#redefinir=([\w-]+)$/.exec(location.hash); if (m) showRedefinir(m[1]); });
 (async function boot() {
+  const red = /^#redefinir=([\w-]+)$/.exec(location.hash);
+  if (red) return showRedefinir(red[1]);
   try {
     const r = await fetch('/api/me', { credentials: 'same-origin' });
     if (r.status === 401) return showLogin();
