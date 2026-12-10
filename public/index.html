@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Felipe Baldonete · FB Cycling</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Painel do atleta Felipe Baldonete e da FB Cycling: financeiro PF/PJ, patrocinadores, provas, treinos e relatório semanal.">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111418" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FB Cycling">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body data-sc="pf">
+<div class="w">
+  <header class="hd" id="hd" hidden>
+    <div class="lg"></div>
+    <div><div class="mu" id="hs"></div><h1 id="hn"></h1></div>
+    <div class="usr"><span class="mu" id="hu"></span><button class="btn s sm" onclick="logout()">Sair</button></div>
+  </header>
+  <nav class="seg" id="sc"></nav>
+  <nav class="seg sub" id="sb"></nav>
+  <div class="acts ex" id="ex"></div>
+  <main id="m"><div class="loading mu">Carregando…</div></main>
+  <footer class="foot" id="ft"></footer>
+</div>
+<div id="t" role="status" aria-live="polite"></div>
+
+<dialog id="imp">
+  <h2>Importar dados do HTML antigo</h2>
+  <ol>
+    <li>Abra o arquivo HTML antigo no <b>mesmo navegador/computador</b> em que ele era usado.</li>
+    <li>Aperte <b>F12</b> → aba <b>Console</b> e digite: <code>copy(localStorage.getItem('atleta_v1'))</code> e Enter.</li>
+    <li>Cole aqui embaixo (Ctrl+V) e clique em Importar.</li>
+  </ol>
+  <textarea id="imp_t" placeholder='{"pf":[...],"pj":[...],"sp":[...],"rc":[...],"tr":[...]}'></textarea>
+  <div class="acts" style="justify-content:flex-end;margin-top:12px">
+    <button class="btn s" onclick="document.getElementById('imp').close()">Cancelar</button>
+    <button class="btn" id="imp_b" onclick="importar(this)">Importar</button>
+  </div>
+</dialog>
+</body>
+</html>
