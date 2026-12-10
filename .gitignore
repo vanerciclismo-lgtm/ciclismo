@@ -3,3 +3,5 @@ node_modules/
 .pglite/
 .vercel/
 senhas-iniciais.txt
+.vercel
+.env.local
